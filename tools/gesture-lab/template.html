@@ -28,6 +28,10 @@ p{color:var(--ink2);max-width:80ch;margin:6px 0}
 .toolbar .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
 button{font:inherit;font-size:13px;padding:5px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer}
 button:hover{border-color:var(--ink3)}
+.presets{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.presets button{border:0;border-radius:0;background:var(--panel)}
+.presets button+button{border-left:1px solid var(--line)}
+.presets button.on{background:var(--ink);color:var(--panel)}
 section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;margin:0 0 22px}
 .cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}
 @media (max-width:1000px){.cols{grid-template-columns:1fr}}
@@ -602,13 +606,23 @@ function syncInputs() {
     if (el.type === "number") el.style.width = (String(el.value).length + 4.5) + "ch";
     el.classList.toggle("changed", S[k] !== ORIG[k]);
   });
+  for (const [name, p] of Object.entries(PRESETS)) {
+    const b = document.getElementById("preset-" + name);
+    if (b) b.classList.toggle("on", Object.entries(p.set).every(([k, v]) => S[k] === v));
+  }
 }
+const PRESETS = {
+  existing: {label: "existing: upstream, 250 px", set: {rule: "current", tri: 250}},
+  proposed: {label: "proposed: shape-first, 55 dp (165 px @ 480 dpi)", set: {rule: "proposed", tri: 165, triW: 165}},
+};
+function applyPreset(name) { Object.assign(S, PRESETS[name].set); syncInputs(); schedule(); save(); }
 function toolbar() {
   const keys = ["angOn", "angOff", "slop", "tri", "insetTop", "insetBottom"];
-  document.getElementById("toolbar").innerHTML = keys.map(k => `<span class="param p-${k}"><span class="sw" style="background:var(--c-${k})"></span>${PARAM_LABEL[k]} ${k.startsWith("ang") ? "n = " : ""}<input class="pv" data-k="${k}" type="number" step="any"></span>`).join("") +
+  document.getElementById("toolbar").innerHTML = `<span class="presets">${Object.entries(PRESETS).map(([n, p]) => `<button id="preset-${n}">${p.label}</button>`).join("")}</span>` + keys.map(k => `<span class="param p-${k}"><span class="sw" style="background:var(--c-${k})"></span>${PARAM_LABEL[k]} ${k.startsWith("ang") ? "n = " : ""}<input class="pv" data-k="${k}" type="number" step="any"></span>`).join("") +
     `<label class="param p-diag"><input class="pv" data-k="diag" type="checkbox"> diagonals</label>` +
     `<label class="param p-rule">triangle rule <select class="pv" data-k="rule"><option value="current">current (L303-314)</option><option value="proposed">proposed (shape-first)</option></select></label>` +
     `<span class="param p-triW proposed"><span class="sw" style="background:var(--c-triW)"></span>MIN_TRIANGLE_WIDTH <input class="pv" data-k="triW" type="number" step="any"></span><button id="reset">reset to source</button><button id="share">copy link</button>`;
+  for (const n of Object.keys(PRESETS)) document.getElementById("preset-" + n).onclick = () => applyPreset(n);
   document.getElementById("reset").onclick = () => { Object.assign(S, ORIG); syncInputs(); schedule(); save(); };
   document.getElementById("share").onclick = () => { save(); navigator.clipboard && navigator.clipboard.writeText(location.href); };
 }
